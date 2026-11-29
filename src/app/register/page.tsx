@@ -8,6 +8,7 @@ import { register } from "@/services/axios/auth.service";
 import styles from "./register.module.css";
 import { type Role, getRoles } from "@/services/axios/roles.service";
 import PasswordField from "@/components/PasswordField";
+import toast from "react-hot-toast";
 
 const genders = [
   { value: "female", label: "Female" },
@@ -53,6 +54,9 @@ export default function RegisterPage() {
         ),
       );
       router.push("/");
+      toast.success(
+        "We've sent you a verification email. Please verify your email address to continue.",
+      );
     } catch {
       // The Axios response interceptor displays the global error toast.
     } finally {
