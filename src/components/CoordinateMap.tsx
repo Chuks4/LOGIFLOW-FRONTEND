@@ -41,21 +41,25 @@ export default function CoordinateMap({
   longitude,
   onSelect,
 }: CoordinateMapProps) {
-  const position: LatLngExpression = [
-    latitude ?? 6.5244,
-    longitude ?? 3.3792,
-  ];
+  const position: LatLngExpression = [latitude ?? 6.5244, longitude ?? 3.3792];
 
   return (
     <div className={styles.map}>
-      <MapContainer center={position} scrollWheelZoom className={styles.container} zoom={12}>
+      <MapContainer
+        center={position}
+        scrollWheelZoom
+        className={styles.container}
+        zoom={12}
+      >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         <MapViewport position={position} />
         <MapClickHandler onSelect={onSelect} />
-        {latitude !== undefined && longitude !== undefined && <Marker position={position} />}
+        {latitude !== undefined && longitude !== undefined && (
+          <Marker position={position} />
+        )}
       </MapContainer>
       <p>Click the map to select exact coordinates.</p>
     </div>

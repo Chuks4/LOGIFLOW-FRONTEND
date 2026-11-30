@@ -4,6 +4,12 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import type { SubmitEvent } from "react";
+import {
+  FiArrowLeft,
+  FiCheckCircle,
+  FiNavigation,
+  FiSearch,
+} from "react-icons/fi";
 import PaymentModal from "@/components/PaymentModal";
 import {
   calculateShipmentCost,
@@ -56,13 +62,61 @@ export default function CreateShipmentPage() {
   const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
   const [shipmentId, setShipmentId] = useState<string | null>(null);
   const [searchingLocation, setSearchingLocation] = useState<
-    "pickup" | "delivery" | null
+    "delivery" | null
   >(null);
+  const [isLocatingPickup, setIsLocatingPickup] = useState(false);
+  const [locationError, setLocationError] = useState("");
+  const [deliveryError, setDeliveryError] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
-  const router = useRouter()
+  const router = useRouter();
+
+  function useCurrentLocation() {
+    if (!navigator.geolocation) {
+      setLocationError("Your browser does not support location access.");
+      return;
+    }
+
+    setLocationError("");
+    setIsLocatingPickup(true);
+    // Request geolocation from this user action so the browser can show its permission prompt.
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const latitude = coords.latitude.toFixed(6);
+        const longitude = coords.longitude.toFixed(6);
+        setPickup({
+          address: `Current location (${latitude}, ${longitude})`,
+          latitude,
+          longitude,
+        });
+        setCost(null);
+        setIsLocatingPickup(false);
+      },
+      (error) => {
+        setLocationError(
+          error.code === error.PERMISSION_DENIED
+            ? "Location access is blocked. Allow location access in your browser settings and try again."
+            : error.code === error.POSITION_UNAVAILABLE
+              ? "Your current location could not be determined. Try selecting it on the map."
+              : "Location request timed out. Please try again.",
+        );
+        setIsLocatingPickup(false);
+      },
+      { enableHighAccuracy: true, maximumAge: 60_000, timeout: 15_000 },
+    );
+  }
 
   async function estimateCost() {
     if (!formRef.current?.reportValidity()) return;
+    if (!pickup.latitude || !pickup.longitude) {
+      setLocationError(
+        "Set a pickup point with your current location or select it on the map.",
+      );
+      return;
+    }
+    if (!delivery.latitude || !delivery.longitude) {
+      setDeliveryError("Find the delivery location to set its map coordinates.");
+      return;
+    }
 
     setIsCalculating(true);
     try {
@@ -134,20 +188,23 @@ export default function CreateShipmentPage() {
     );
   }
 
-  async function searchLocation(type: "pickup" | "delivery") {
-    const location = type === "pickup" ? pickup : delivery;
-    if (!location.address.trim()) return;
+  async function searchLocation() {
+    if (!delivery.address.trim()) {
+      setDeliveryError("Enter a delivery address to find it on the map.");
+      return;
+    }
 
-    setSearchingLocation(type);
+    setSearchingLocation("delivery");
     try {
-      const result = await searchShipmentAddress(location.address);
+      const result = await searchShipmentAddress(delivery.address);
       const updatedLocation = {
         address: result.address,
         latitude: result.latitude.toFixed(6),
         longitude: result.longitude.toFixed(6),
       };
-      if (type === "pickup") setPickup(updatedLocation);
-      else setDelivery(updatedLocation);
+      setDelivery(updatedLocation);
+      setCost(null);
+      setDeliveryError("");
     } catch {
       // The Axios interceptor displays the global error toast.
     } finally {
@@ -158,7 +215,8 @@ export default function CreateShipmentPage() {
   return (
     <section className={styles.page}>
       <Link className={styles.back} href="/dashboard/shipments">
-        ← Back to shipments
+        <FiArrowLeft aria-hidden="true" />
+        Back to shipments
       </Link>
       <div className={styles.header}>
         <p className={styles.kicker}>Shipments</p>
@@ -181,39 +239,63 @@ export default function CreateShipmentPage() {
       <form className={styles.form} onSubmit={handleSubmit} ref={formRef}>
         {step === 1 && (
           <>
+            <div className={styles.routeHeading}>
+              <div>
+                <h3>Where should we pick up and deliver?</h3>
+                <p>Set your collection point, then choose the destination.</p>
+              </div>
+              <span className={styles.secureNote}>
+                Location access is requested by your browser
+              </span>
+            </div>
             <div className={styles.locationGrid}>
-              <LocationFields
-                label="Pickup location"
+              <PickupLocation
                 location={pickup}
-                onChange={setPickup}
-                onSearch={() => searchLocation("pickup")}
-                isSearching={searchingLocation === "pickup"}
+                onLocate={useCurrentLocation}
+                onChange={(location) => {
+                  setPickup(location);
+                  setCost(null);
+                  setLocationError("");
+                }}
+                isLocating={isLocatingPickup}
+                locationError={locationError}
               />
               <LocationFields
                 label="Delivery location"
                 location={delivery}
-                onChange={setDelivery}
-                onSearch={() => searchLocation("delivery")}
+                onChange={(location) => {
+                  setDelivery(location);
+                  setCost(null);
+                  setDeliveryError("");
+                }}
+                onSearch={() => searchLocation()}
                 isSearching={searchingLocation === "delivery"}
+                locationError={deliveryError}
               />
             </div>
             <p className={styles.hint}>
-              Select exact coordinates from your map and paste them into the
-              latitude and longitude fields.
+              Your browser location is only used to set the pickup point for
+              this shipment. You can adjust it by clicking the map.
             </p>
             <div className={styles.grid}>
               <SelectField
                 id="shipmentType"
                 label="Shipment type"
                 value={shipmentType}
-                onChange={setShipmentType}
+                onChange={(value) => {
+                  setShipmentType(value);
+                  setCost(null);
+                }}
                 options={["standard", "express", "fragile"]}
               />
               <SelectField
                 id="vehicleType"
                 label="Vehicle type"
                 value={vehicleType}
-                onChange={setVehicleType}
+                onChange={(value) => {
+                  setVehicleType(value);
+                  setCost(null);
+                }}
                 options={["motorcycle", "bicycle", "truck"]}
               />
             </div>
@@ -420,22 +502,94 @@ export default function CreateShipmentPage() {
   );
 }
 
+function PickupLocation({
+  location,
+  onLocate,
+  onChange,
+  isLocating,
+  locationError,
+}: {
+  location: Location;
+  onLocate: () => void;
+  onChange: (location: Location) => void;
+  isLocating: boolean;
+  locationError: string;
+}) {
+  return (
+    <fieldset className={`${styles.location} ${styles.pickupLocation}`}>
+      <legend>
+        <span className={`${styles.locationNumber} ${styles.pickupNumber}`}>
+          1
+        </span>
+        Pickup point
+      </legend>
+      <p className={styles.locationDescription}>
+        Use your device location to set where the courier should collect your
+        package.
+      </p>
+      <button
+        className={styles.locateButton}
+        disabled={isLocating}
+        onClick={onLocate}
+        type="button"
+      >
+        <FiNavigation aria-hidden="true" />
+        {isLocating ? "Finding your location..." : "Use my current location"}
+      </button>
+      {locationError && (
+        <p className={styles.locationError} role="alert">
+          {locationError}
+        </p>
+      )}
+      {location.latitude && location.longitude && (
+        <div className={styles.locationReady}>
+          <FiCheckCircle aria-hidden="true" />
+          <span>
+            <strong>Pickup point ready</strong>
+            <small>Your location is set for this shipment.</small>
+          </span>
+        </div>
+      )}
+      <CoordinateMap
+        latitude={location.latitude ? Number(location.latitude) : undefined}
+        longitude={location.longitude ? Number(location.longitude) : undefined}
+        onSelect={(latitude, longitude) => {
+          const formattedLatitude = latitude.toFixed(6);
+          const formattedLongitude = longitude.toFixed(6);
+          onChange({
+            address: `Selected map location (${formattedLatitude}, ${formattedLongitude})`,
+            latitude: formattedLatitude,
+            longitude: formattedLongitude,
+          });
+        }}
+      />
+    </fieldset>
+  );
+}
+
 function LocationFields({
   label,
   location,
   onChange,
   onSearch,
   isSearching,
+  locationError,
 }: {
   label: string;
   location: Location;
   onChange: (location: Location) => void;
   onSearch: () => void;
   isSearching: boolean;
+  locationError: string;
 }) {
   return (
     <fieldset className={styles.location}>
-      <legend>{label}</legend>
+      <legend>
+        <span className={`${styles.locationNumber} ${styles.deliveryNumber}`}>
+          2
+        </span>
+        {label}
+      </legend>
       <div className={styles.addressSearch}>
         <Field
           id={`${label}-address`}
@@ -448,35 +602,33 @@ function LocationFields({
           required
         />
         <button disabled={isSearching} onClick={onSearch} type="button">
-          {isSearching ? "Searching..." : "Search map"}
+          <FiSearch aria-hidden="true" />
+          {isSearching ? "Finding..." : "Find location"}
         </button>
       </div>
-      <div className={styles.coordinateGrid}>
-        <Field
-          id={`${label}-latitude`}
-          label="Latitude"
-          type="number"
-          value={location.latitude}
-          onChange={(latitude) => onChange({ ...location, latitude })}
-          placeholder="6.6018"
-          required
-        />
-        <Field
-          id={`${label}-longitude`}
-          label="Longitude"
-          type="number"
-          value={location.longitude}
-          onChange={(longitude) => onChange({ ...location, longitude })}
-          placeholder="3.3515"
-          required
-        />
-      </div>
+      {locationError && (
+        <p className={styles.locationError} role="alert">
+          {locationError}
+        </p>
+      )}
+      {location.latitude && location.longitude && (
+        <div className={styles.locationReady}>
+          <FiCheckCircle aria-hidden="true" />
+          <span>
+            <strong>Delivery point found</strong>
+            <small>We matched the address and set its map position.</small>
+          </span>
+        </div>
+      )}
       <CoordinateMap
         latitude={location.latitude ? Number(location.latitude) : undefined}
         longitude={location.longitude ? Number(location.longitude) : undefined}
         onSelect={(latitude, longitude) =>
           onChange({
             ...location,
+            address:
+              location.address ||
+              `Selected map location (${latitude.toFixed(6)}, ${longitude.toFixed(6)})`,
             latitude: latitude.toFixed(6),
             longitude: longitude.toFixed(6),
           })

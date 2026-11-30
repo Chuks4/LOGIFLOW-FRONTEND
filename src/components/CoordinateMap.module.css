@@ -1,3 +1,8 @@
-.map { display: grid; gap: .4rem; margin-top: .75rem; }
-.container { width: 100%; height: 12rem; border-radius: .5rem; }
-.map p { color: #899287; font-size: .7rem; }
+.map { display: grid; gap: .5rem; margin-top: .9rem; }
+.container {
+  width: 100%;
+  height: 11rem;
+  border: 1px solid #e3e8df;
+  border-radius: .7rem;
+}
+.map p { color: #778173; font-size: .72rem; }
