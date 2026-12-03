@@ -113,7 +113,10 @@ export async function getShipment(id: string) {
 }
 
 export async function createShipment(data: Record<string, unknown>) {
-  const response = await axiosClient.post<ShipmentResponse>("/shipments", data);
+  const response = await axiosClient.post<CreateShipmentResponse>(
+    "/shipments",
+    data,
+  );
   return response.data.data;
 }
 
@@ -122,6 +125,11 @@ export type PaymentInitialization = {
   message: string;
   url: string;
   access_code: string;
+};
+
+type CreateShipmentResponse = {
+  status: boolean;
+  data: PaymentInitialization;
 };
 
 export async function updateShipmentStatus(
@@ -144,16 +152,16 @@ export async function assignShipmentDriver(
   return response.data.data;
 }
 
-export async function initializeShipmentPayment(
-  shipmentId: string,
-  amount: number,
-) {
-  const response = await axiosClient.post<{
-    status: boolean;
-    data: PaymentInitialization;
-  }>("/payments/initialize", { amount, shipmentId });
-  return response.data.data;
-}
+// export async function initializeShipmentPayment(
+//   shipmentId: string,
+//   amount: number,
+// ) {
+//   const response = await axiosClient.post<{
+//     status: boolean;
+//     data: PaymentInitialization;
+//   }>("/payments/initialize", { amount, shipmentId });
+//   return response.data.data;
+// }
 
 export async function calculateShipmentCost(data: ShipmentCostRequest) {
   const response = await axiosClient.post<{

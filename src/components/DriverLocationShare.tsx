@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
-import { divIcon, type LatLngExpression } from "leaflet";
+import { divIcon } from "leaflet";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MdDirectionsBike } from "react-icons/md"
 
 import styles from "./DriverLocationShare.module.css";
 import { useSocket } from "@/context/SocketContext";
+import LeafletMapView from "./LeafletMapView";
 
 const sharingIcon = divIcon({
   className: styles.sharingMarker,
@@ -30,21 +30,6 @@ type DriverLocationShareProps = {
   trackingNumber: string;
   onClose: () => void;
 };
-
-function FollowMarker({ location }: { location: Location }) {
-  const map = useMap();
-
-  useEffect(() => {
-    map.setView([location.latitude, location.longitude]);
-  }, [map, location.latitude, location.longitude]);
-
-  return (
-    <Marker
-      icon={sharingIcon}
-      position={[Number(location.latitude), Number(location.longitude)]}
-    />
-  );
-}
 
 export default function DriverLocationShare({
   shipmentId,
@@ -136,10 +121,6 @@ export default function DriverLocationShare({
     };
   }, [connectSocket, shipmentId]);
 
-  const position: LatLngExpression = location
-    ? [location.latitude, location.longitude]
-    : [6.5244, 3.3792];
-
   return (
     <div className={styles.overlay} role="dialog" aria-modal="true">
       <section className={styles.modal}>
@@ -163,18 +144,15 @@ export default function DriverLocationShare({
           </button>
         </header>
         <div className={styles.map}>
-          <MapContainer
-            center={position}
+          <LeafletMapView
             className={styles.mapContainer}
-            scrollWheelZoom
+            latitude={location?.latitude ?? 6.5244}
+            longitude={location?.longitude ?? 3.3792}
             zoom={13}
-          >
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
-            {location && <FollowMarker location={location} />}
-          </MapContainer>
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            markerIcon={sharingIcon}
+            showMarker={Boolean(location)}
+          />
         </div>
         <footer className={styles.footer}>
           {error ? (

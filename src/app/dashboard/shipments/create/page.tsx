@@ -14,7 +14,6 @@ import PaymentModal from "@/components/PaymentModal";
 import {
   calculateShipmentCost,
   createShipment,
-  initializeShipmentPayment,
   searchShipmentAddress,
   type ShipmentCostResponse,
 } from "@/services/axios/shipments.service";
@@ -60,10 +59,9 @@ export default function CreateShipmentPage() {
   const [isCalculating, setIsCalculating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
-  const [shipmentId, setShipmentId] = useState<string | null>(null);
-  const [searchingLocation, setSearchingLocation] = useState<
-    "delivery" | null
-  >(null);
+  const [searchingLocation, setSearchingLocation] = useState<"delivery" | null>(
+    null,
+  );
   const [isLocatingPickup, setIsLocatingPickup] = useState(false);
   const [locationError, setLocationError] = useState("");
   const [deliveryError, setDeliveryError] = useState("");
@@ -114,7 +112,9 @@ export default function CreateShipmentPage() {
       return;
     }
     if (!delivery.latitude || !delivery.longitude) {
-      setDeliveryError("Find the delivery location to set its map coordinates.");
+      setDeliveryError(
+        "Find the delivery location to set its map coordinates.",
+      );
       return;
     }
 
@@ -140,8 +140,8 @@ export default function CreateShipmentPage() {
     event.preventDefault();
     setIsSubmitting(true);
     try {
-      const currentShipmentId =
-        shipmentId ??
+      const shipmentUrl =
+        paymentUrl ??
         (
           await createShipment({
             pickupAddress: pickup.address,
@@ -152,9 +152,7 @@ export default function CreateShipmentPage() {
             deliveryLongitude: Number(delivery.longitude),
             shipmentType,
             vehicleType,
-            estimatedCost: Number(
-              cost?.estimatedCost.toString().replace(/,/g, ""),
-            ),
+            estimatedCost: Number(cost?.estimatedCost),
             recipientName,
             recipientPhone,
             note,
@@ -165,14 +163,10 @@ export default function CreateShipmentPage() {
               isFragile: item.isFragile === true,
             })),
           })
-        ).id;
-      setShipmentId(currentShipmentId);
+        ).url;
 
-      const payment = await initializeShipmentPayment(
-        currentShipmentId,
-        Number(cost?.estimatedCost.toString().replace(/,/g, "")),
-      );
-      setPaymentUrl(payment.url);
+      
+      setPaymentUrl(shipmentUrl);
     } catch {
       // The Axios interceptor displays the global error toast.
     } finally {
@@ -551,8 +545,12 @@ function PickupLocation({
         </div>
       )}
       <CoordinateMap
-        latitude={location.latitude ? Number(location.latitude) : undefined}
-        longitude={location.longitude ? Number(location.longitude) : undefined}
+        latitude={
+          location.latitude !== "" ? Number(location.latitude) : undefined
+        }
+        longitude={
+          location.longitude !== "" ? Number(location.longitude) : undefined
+        }
         onSelect={(latitude, longitude) => {
           const formattedLatitude = latitude.toFixed(6);
           const formattedLongitude = longitude.toFixed(6);
@@ -621,8 +619,12 @@ function LocationFields({
         </div>
       )}
       <CoordinateMap
-        latitude={location.latitude ? Number(location.latitude) : undefined}
-        longitude={location.longitude ? Number(location.longitude) : undefined}
+        latitude={
+          location.latitude !== "" ? Number(location.latitude) : undefined
+        }
+        longitude={
+          location.longitude !== "" ? Number(location.longitude) : undefined
+        }
         onSelect={(latitude, longitude) =>
           onChange({
             ...location,
